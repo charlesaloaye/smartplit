@@ -1,4 +1,4 @@
-# SmartSplit Fullstack
+# SmartSplit
 
 **SmartSplit** is a creator video platform for downloading public social videos, splitting long-form content into short clips (fixed intervals or smart scene/silence detection), generating AI-powered titles and hashtags, recording reaction videos, scheduling multi-platform publishing, and streaming live to multiple destinations with a unified chat.
 
