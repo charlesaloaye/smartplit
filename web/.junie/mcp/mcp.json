@@ -1,0 +1,11 @@
+{
+    "mcpServers": {
+        "laravel-boost": {
+            "command": "/Users/ct/Library/Application Support/Herd/bin/php84",
+            "args": [
+                "/Users/ct/Desktop/Built Different Projects/smartsplit/artisan",
+                "boost:mcp"
+            ]
+        }
+    }
+}

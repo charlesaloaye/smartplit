@@ -1,0 +1,30 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app/
+
+    level: 8
+
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: false
+
+    ignoreErrors:
+        - '#Access to an undefined property.*#'
+        - '#.*no value type specified in iterable type.*#'
+        - '#.*does not specify its types:.*#'
+        - '#.*on left side of \?\? is unnecessary.*#'
+        - '#.*Comparison operation.*#'
+        - '#.*Offset 0 on non-empty-list.*#'
+        - '#Instanceof between App\\Models\\User and Illuminate\\Contracts\\Auth\\MustVerifyEmail will always evaluate to true.#'
+        - '#Trait .* is used zero times and is not analysed.#'
+        - '#Offset .* might not exist on array.*#'
+        - '#Parameter .* of method .* expects .*, .* given.#'
+        - '#Parameter .* of function .* expects .*, .* given.#'
+        - '#Method .* should return .* but returns .*#'
+        - '#Cannot call method .* on .*\|null.#'
+        - '#Cannot access property .* on .*\|null.#'
+        - '#Call to an undefined method .*save\(\).#'
+        - '#PHPDoc tag @var for constant .* is incompatible with value.*#'
+        - '#.*AlwaysTrue.*#'

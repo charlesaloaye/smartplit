@@ -1,0 +1,404 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  overflow-x: hidden;
+  font-family: Manrope, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+@supports (overflow: clip) {
+  html,
+  body,
+  #root {
+    overflow-x: clip;
+  }
+}
+
+img,
+video,
+canvas {
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: #047857;
+  text-decoration: none;
+}
+
+a:hover {
+  color: #065f46;
+  text-decoration: none;
+}
+
+input,
+button,
+select,
+textarea {
+  font: inherit;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #047857;
+  width: 18px;
+  height: 18px;
+}
+
+:focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
+}
+
+@keyframes ss-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ss-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes ss-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.ss-skeleton {
+  background: linear-gradient(90deg, #E5E7EB 25%, #F3F4F6 50%, #E5E7EB 75%);
+  background-size: 200% 100%;
+  animation: ss-shimmer 1.5s infinite linear;
+  border-radius: 8px;
+}
+
+.ss-skeleton-dark {
+  background: linear-gradient(90deg, #1F2937 25%, #374151 50%, #1F2937 75%);
+  background-size: 200% 100%;
+  animation: ss-shimmer 1.5s infinite linear;
+  border-radius: 8px;
+}
+
+@keyframes ss-dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Clean modern scrollbars for horizontally scrollable tables and containers */
+[style*="overflow-x: auto"],
+[style*="overflowX: auto"],
+[style*="overflow-x:auto"],
+[style*="overflowX:auto"],
+.ss-scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 26, 21, 0.25) transparent;
+}
+
+[style*="overflow-x: auto"]::-webkit-scrollbar,
+[style*="overflowX: auto"]::-webkit-scrollbar,
+[style*="overflow-x:auto"]::-webkit-scrollbar,
+[style*="overflowX:auto"]::-webkit-scrollbar,
+.ss-scroll-x::-webkit-scrollbar {
+  height: 6px;
+}
+
+[style*="overflow-x: auto"]::-webkit-scrollbar-track,
+[style*="overflowX: auto"]::-webkit-scrollbar-track,
+[style*="overflow-x:auto"]::-webkit-scrollbar-track,
+[style*="overflowX:auto"]::-webkit-scrollbar-track,
+.ss-scroll-x::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[style*="overflow-x: auto"]::-webkit-scrollbar-thumb,
+[style*="overflowX: auto"]::-webkit-scrollbar-thumb,
+[style*="overflow-x:auto"]::-webkit-scrollbar-thumb,
+[style*="overflowX:auto"]::-webkit-scrollbar-thumb,
+.ss-scroll-x::-webkit-scrollbar-thumb {
+  background: rgba(15, 26, 21, 0.25);
+  border-radius: 999px;
+}
+
+[style*="overflow-x: auto"]::-webkit-scrollbar-thumb:hover,
+[style*="overflowX: auto"]::-webkit-scrollbar-thumb:hover,
+[style*="overflow-x:auto"]::-webkit-scrollbar-thumb:hover,
+[style*="overflowX:auto"]::-webkit-scrollbar-thumb:hover,
+.ss-scroll-x::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 26, 21, 0.4);
+}
+
+.ss-app-layout {
+  display: flex !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 100vh;
+}
+
+/* ---------- Persistent Sidebar ----------
+   The sidebar remains pinned to the viewport and does not move when the page contents scroll. */
+@media (min-width: 641px) {
+  .ss-sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    align-self: flex-start !important;
+    overflow-y: auto !important;
+    flex-shrink: 0 !important;
+    z-index: 40 !important;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  }
+
+  .ss-sidebar::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  .ss-sidebar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .ss-sidebar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+  }
+
+  .ss-sidebar::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
+  }
+
+  div:has(> .ss-sidebar),
+  div:has(> .ss-desktop-sidebar),
+  .ss-app-layout {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .ss-mobile-topbar,
+  .ss-mobile-backdrop,
+  .ss-mobile-drawer,
+  .ss-mobile-sidebar-drawer {
+    display: none !important;
+  }
+
+  .ss-desktop-sidebar {
+    display: flex !important;
+  }
+}
+
+@keyframes ssFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ssSlideInLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ssSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- Phone layouts ----------
+   Pages keep their design as inline styles. These class hooks adapt them for phones
+   (stylesheet !important rules win over inline styles). */
+
+.ss-menu {
+  display: none;
+}
+
+.ss-menu summary {
+  list-style: none;
+}
+
+.ss-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* Public site header: links move into the menu button */
+  .ss-nav {
+    display: none !important;
+  }
+  .ss-menu {
+    display: block !important;
+    order: 3;
+  }
+  .ss-hide-phone {
+    display: none !important;
+  }
+
+  /* Type and spacing */
+  .ss-display {
+    font-size: 42px !important;
+    line-height: 1.05 !important;
+    letter-spacing: -0.035em !important;
+  }
+  .ss-display-xl {
+    font-size: 48px !important;
+    line-height: 1.02 !important;
+    letter-spacing: -0.04em !important;
+  }
+  .ss-h2 {
+    font-size: 30px !important;
+    line-height: 1.1 !important;
+  }
+  .ss-lead {
+    font-size: 17px !important;
+  }
+  .ss-hero {
+    padding-top: 44px !important;
+    padding-bottom: 32px !important;
+    gap: 32px !important;
+  }
+  .ss-cta {
+    padding: 32px 22px !important;
+    border-radius: 24px !important;
+  }
+  .ss-price {
+    font-size: 40px !important;
+  }
+
+  /* App and admin: modern mobile header with hamburger drawer */
+  .ss-mobile-topbar {
+    display: flex !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    flex-shrink: 0 !important;
+  }
+  .ss-desktop-sidebar {
+    display: none !important;
+  }
+  div:has(> .ss-mobile-topbar),
+  div:has(> .ss-sidebar),
+  div:has(> .ss-desktop-sidebar),
+  .ss-app-layout {
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: hidden !important;
+  }
+
+  @supports (overflow: clip) {
+    div:has(> .ss-mobile-topbar),
+    div:has(> .ss-sidebar),
+    div:has(> .ss-desktop-sidebar),
+    .ss-app-layout {
+      overflow-x: clip !important;
+    }
+  }
+
+  .ss-app-main {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow-x: hidden !important;
+    padding: 20px 16px 40px !important;
+  }
+
+  @supports (overflow: clip) {
+    .ss-app-main {
+      overflow-x: clip !important;
+    }
+  }
+
+  .ss-app-main > div {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  div:has(> .ss-mobile-topbar) > :not(.ss-mobile-topbar):not(.ss-mobile-backdrop):not(.ss-mobile-sidebar-drawer):not(.ss-mobile-drawer):not(.ss-desktop-sidebar) {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+  }
+
+  @supports (overflow: clip) {
+    div:has(> .ss-mobile-topbar) > :not(.ss-mobile-topbar):not(.ss-mobile-backdrop):not(.ss-mobile-sidebar-drawer):not(.ss-mobile-drawer):not(.ss-desktop-sidebar) {
+      overflow-x: clip !important;
+    }
+  }
+
+  .ss-admin-top {
+    padding: 12px 16px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

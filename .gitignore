@@ -1,0 +1,10 @@
+# Secrets and local-only files - never commit these
+testLogins.txt
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# OS and tool caches
+.DS_Store
+.vite/

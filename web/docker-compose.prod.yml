@@ -1,0 +1,119 @@
+# SmartSplit production stack. Works on any Docker host (your own server, or a
+# platform such as Railway or Render by turning each service into its own app).
+#
+#   cp .env.production.example .env   # then fill every empty value
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Put a TLS-terminating proxy or load balancer in front of "web" (port 8080)
+# and "reverb" (port 8081). MySQL and Redis are not published to the internet.
+
+x-app: &app
+  build:
+    context: .
+    target: runtime
+  image: smartsplit-api:latest
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  volumes:
+    # Scratch space for FFmpeg and yt-dlp. Finished media goes to S3/R2.
+    - media_temp:/app/storage/app/temp
+
+services:
+  web:
+    <<: *app
+    environment:
+      RUN_MIGRATIONS: "true"
+    ports:
+      - "8080:8080"
+
+  # Posting, AI titles, notifications and other light jobs.
+  worker:
+    <<: *app
+    command: ["php", "artisan", "horizon"]
+    environment:
+      HORIZON_ROLE: app
+    healthcheck:
+      test: ["CMD", "php", "artisan", "horizon:status"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+
+  # Isolated worker for yt-dlp and FFmpeg (downloads, splits, renders, live recording).
+  media-worker:
+    <<: *app
+    command: ["php", "artisan", "horizon"]
+    environment:
+      HORIZON_ROLE: media
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 4g
+    healthcheck:
+      test: ["CMD", "php", "artisan", "horizon:status"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+    healthcheck:
+      disable: true
+
+  reverb:
+    <<: *app
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8081"]
+    ports:
+      - "8081:8081"
+    healthcheck:
+      disable: true
+
+  mediamtx:
+    image: bluenviron/mediamtx:1
+    restart: unless-stopped
+    ports:
+      - "1935:1935" # RTMP ingest from streaming apps
+      - "8888:8888" # HLS playback
+      - "8889:8889" # WebRTC
+    # The control API (9997) stays on the private network only.
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+volumes:
+  mysql_data:
+  redis_data:
+  media_temp:

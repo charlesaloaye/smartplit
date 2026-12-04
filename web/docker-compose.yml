@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: smartsplit_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: secret
+      MYSQL_DATABASE: smartsplit
+      MYSQL_USER: smartsplit
+      MYSQL_PASSWORD: secret
+    ports:
+      - "3306:3306"
+    volumes:
+      - smartsplit_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-psecret"]
+      retries: 3
+      timeout: 5s
+
+  redis:
+    image: redis:7-alpine
+    container_name: smartsplit_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - smartsplit_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: smartsplit_mediamtx
+    restart: unless-stopped
+    ports:
+      - "1935:1935" # RTMP ingest
+      - "8554:8554" # RTSP
+      - "8888:8888" # HLS playback
+      - "8889:8889" # WebRTC
+      - "9997:9997" # Control API
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: smartsplit_mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
+
+volumes:
+  smartsplit_mysql_data:
+  smartsplit_redis_data:

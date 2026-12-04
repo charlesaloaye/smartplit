@@ -1,0 +1,899 @@
+openapi: 3.0.3
+info:
+  title: SmartSplit API
+  description: Production REST API for SmartSplit backend — media downloading, AI splitting, highlights detection, reactions, multistreaming, and admin console.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000/api
+    description: Local Development Server
+  - url: https://api.smartsplit.app/api
+    description: Production Server
+
+tags:
+  - name: Auth
+    description: User registration, Sanctum authentication, plan and quota details
+  - name: Media
+    description: Public social URL inspection and asynchronous media downloading
+  - name: Upload
+    description: Direct local video upload with ffprobe verification
+  - name: Split
+    description: Video splitting, scene/silence highlights detection, and jobs management
+  - name: Clips
+    description: Clip management, titles, tags, and signed downloads
+  - name: Admin
+    description: Backoffice management (Overview KPIs, Users, Jobs, Platforms, Settings)
+
+paths:
+  /register:
+    post:
+      tags: [Auth]
+      summary: Register a new account
+      description: Creates user account, defaults to Free plan, initializes daily and monthly usage counters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, password_confirmation, terms_accepted, compliance_accepted]
+              properties:
+                name:
+                  type: string
+                  example: Alex Carter
+                email:
+                  type: string
+                  format: email
+                  example: alex@example.com
+                password:
+                  type: string
+                  format: password
+                  example: Secret123!
+                password_confirmation:
+                  type: string
+                  format: password
+                  example: Secret123!
+                terms_accepted:
+                  type: boolean
+                  example: true
+                compliance_accepted:
+                  type: boolean
+                  example: true
+      responses:
+        '201':
+          description: User registered successfully
+        '422':
+          description: Validation error
+
+  /login:
+    post:
+      tags: [Auth]
+      summary: Login to user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+                device_name:
+                  type: string
+                  default: web
+      responses:
+        '200':
+          description: Token issued
+        '401':
+          description: Invalid credentials
+        '403':
+          description: Account suspended
+
+  /me:
+    get:
+      tags: [Auth]
+      summary: Current user profile and plan
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User details
+
+  /plan:
+    get:
+      tags: [Auth]
+      summary: Current plan limits and features
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Plan details
+
+  /usage:
+    get:
+      tags: [Auth]
+      summary: Current quota counters, limits and percentages
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Quota breakdown for downloads, processing, AI, storage
+
+  /logout:
+    post:
+      tags: [Auth]
+      summary: Invalidate user token and session
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logged out successfully
+
+  /media/inspect:
+    post:
+      tags: [Media]
+      summary: Inspect public social media link
+      description: Rate-limited to 30 requests/min. Validates SSRF protections, platform enablement, and returns normalized formats with watermark flags.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  format: uri
+                  example: https://www.tiktok.com/@creator/video/1234567890
+      responses:
+        '200':
+          description: Metadata and available stream formats
+        '422':
+          description: Invalid URL or SSRF block
+        '429':
+          description: Rate limit exceeded
+
+  /media/download:
+    post:
+      tags: [Media]
+      summary: Queue media download job
+      description: Verifies user daily download quota and dispatches ProcessMediaDownloadJob to Horizon downloads queue.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  format: uri
+                format_id:
+                  type: string
+                  nullable: true
+      responses:
+        '202':
+          description: Job dispatched
+        '403':
+          description: Daily download quota exhausted
+
+  /upload:
+    post:
+      tags: [Upload]
+      summary: Direct video file upload
+      description: Validates video with ffprobe, enforces plan storage and single video duration limits.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [video]
+              properties:
+                video:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Video stored as Asset
+        '413':
+          description: Exceeds plan video duration or storage limit
+
+  /split:
+    post:
+      tags: [Split]
+      summary: Queue video split or scene/silence analysis job
+      description: Reserves processing minutes upfront and queues job on ffmpeg-split or scene-analysis queue.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [asset_id, mode]
+              properties:
+                asset_id:
+                  type: integer
+                mode:
+                  type: string
+                  enum: [fixed, smart_scene]
+                clip_length:
+                  type: integer
+                  description: Required for fixed mode (e.g. 30, 60, 90 seconds)
+                snap_to_pause:
+                  type: boolean
+                keep_last_short:
+                  type: boolean
+                min_len:
+                  type: integer
+                  description: For smart_scene mode (seconds)
+                max_len:
+                  type: integer
+                  description: For smart_scene mode (seconds)
+                max_clips:
+                  type: integer
+                signals:
+                  type: array
+                  items:
+                    type: string
+                    enum: [scene, silence]
+                frame:
+                  type: string
+                  enum: [original, 9:16, 1:1]
+                format:
+                  type: string
+                  enum: [mp4]
+      responses:
+        '202':
+          description: Job queued
+        '403':
+          description: Insufficient processing minutes remaining
+
+  /jobs:
+    get:
+      tags: [Split]
+      summary: List processing jobs with status counters
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [all, processing, completed, failed]
+      responses:
+        '200':
+          description: Filtered jobs list and current usage summary
+
+  /jobs/{id}:
+    get:
+      tags: [Split]
+      summary: Get single job status and progress
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Job progress details
+
+  /jobs/{id}/retry:
+    post:
+      tags: [Split]
+      summary: Retry a failed job
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Job re-queued
+
+  /jobs/{id}/cancel:
+    post:
+      tags: [Split]
+      summary: Cancel a queued or running job
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Job cancelled and processing minutes refunded
+
+  /splits/{id}/clips:
+    get:
+      tags: [Clips]
+      summary: Get generated clips for a completed split
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Clips list with signed preview and thumbnail URLs
+
+  /clips/{id}:
+    patch:
+      tags: [Clips]
+      summary: Update clip title, selection or trim timestamps
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                selected:
+                  type: boolean
+                start_ms:
+                  type: integer
+                end_ms:
+                  type: integer
+      responses:
+        '200':
+          description: Clip updated
+
+  /clips/{id}/download:
+    get:
+      tags: [Clips]
+      summary: Get secure temporary download URL for clip
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Signed asset URL
+
+  /clips/{id}/ai-titles:
+    post:
+      tags: [Clips]
+      summary: Generate catchy AI title, alternatives, hashtags and virality score
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                style:
+                  type: string
+                  enum: [curiosity, direct, faith, shock]
+                topic:
+                  type: string
+                custom_prompt:
+                  type: string
+      responses:
+        '200':
+          description: AI title recommendations
+        '403':
+          description: AI minutes quota exhausted
+
+  /splits/{id}/ai-titles:
+    post:
+      tags: [Clips]
+      summary: Queue batch AI title generation for all clips in split
+      security:
+        - BearerAuth: []
+      responses:
+        '202':
+          description: Job dispatched to ai-titles queue
+
+  /connections:
+    get:
+      tags: [Connections]
+      summary: List all 11 social platforms and user connection statuses
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of connected and available social platforms
+
+  /connections/{platform}/redirect:
+    get:
+      tags: [Connections]
+      summary: Get OAuth redirect authorization URL
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Authorization URL
+
+  /connections/{platform}/callback:
+    post:
+      tags: [Connections]
+      summary: Exchange OAuth code or mock-connect social account
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Connected account
+
+  /connections/{platform}/disconnect:
+    post:
+      tags: [Connections]
+      summary: Disconnect a social account
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Disconnected
+
+  /connections/{platform}/reconnect:
+    post:
+      tags: [Connections]
+      summary: Reconnect or refresh tokens for an account
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Reconnected
+
+  /publish/accounts:
+    get:
+      tags: [Publish]
+      summary: Get user accounts available for publishing
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Connected publishing destinations
+
+  /publish:
+    post:
+      tags: [Publish]
+      summary: Publish or schedule clips across selected platforms
+      description: Supports when="now" (immediate dispatch), when="spread" (staggered daily), and when="later" (scheduled datetime).
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clip_ids, platforms, when]
+              properties:
+                clip_ids:
+                  type: array
+                  items:
+                    type: integer
+                platforms:
+                  type: array
+                  items:
+                    type: string
+                when:
+                  type: string
+                  enum: [now, spread, later]
+                custom_scheduled_at:
+                  type: string
+                  format: date-time
+      responses:
+        '201':
+          description: Posts scheduled or published
+
+  /publish/scheduled:
+    get:
+      tags: [Publish]
+      summary: List scheduled posts with pagination and status filters
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Paginated scheduled posts
+
+  /publish/scheduled/{id}:
+    delete:
+      tags: [Publish]
+      summary: Cancel a scheduled post
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Cancelled
+
+  /autopost-rules:
+    get:
+      tags: [Publish]
+      summary: Get user auto-post rules
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Auto-post rule configuration
+    patch:
+      tags: [Publish]
+      summary: Update auto-post rules
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Updated
+
+  /reactions:
+    post:
+      tags: [Reactions]
+      summary: Create and queue reaction video composition
+      description: Supports stacked (split), bubble (pip with corner), and side layouts with audio ducking and optional background removal.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recording_asset_id, layout]
+              properties:
+                source_asset_id:
+                  type: integer
+                source_clip_id:
+                  type: integer
+                recording_asset_id:
+                  type: integer
+                layout:
+                  type: string
+                  enum: [stacked, bubble, side, split, pip]
+                bubble_corner:
+                  type: string
+                  enum: [bottom_right, bottom_left, top_right, top_left, br, bl, tr, tl]
+                offset_ms:
+                  type: integer
+                ducking:
+                  type: boolean
+                face_centre:
+                  type: boolean
+                background_removed:
+                  type: boolean
+      responses:
+        '202':
+          description: Reaction composition job queued
+        '403':
+          description: Quota exceeded or premium feature required
+
+  /reactions/{id}:
+    get:
+      tags: [Reactions]
+      summary: Get reaction composition status and output video URL
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Reaction details
+
+  /reactions/{id}/download:
+    get:
+      tags: [Reactions]
+      summary: Get signed download URL for finished reaction video
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Signed download URL
+
+  /admin/overview:
+    get:
+      tags: [Admin]
+      summary: Executive dashboard KPIs, jobs chart, platform health and queue depth
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dashboard metrics
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: Paginated users table with search and filters
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Users list
+
+  /admin/users/{id}/plan:
+    patch:
+      tags: [Admin]
+      summary: Manually update user plan (Free/Premium)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Plan updated and logged to audit trail
+
+  /admin/platforms:
+    get:
+      tags: [Admin]
+      summary: Platform switches (downloads, posting, live)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: All 11 platform settings
+
+  /live/destinations:
+    get:
+      tags: [Live Streaming]
+      summary: Get destinations for multistreaming with real-time eligibility states
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Destinations list with state (ready, pending, needs_access, disconnected, ineligible)
+
+  /live/current:
+    get:
+      tags: [Live Streaming]
+      summary: Get user's active live stream
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Active stream or null
+
+  /live/start:
+    post:
+      tags: [Live Streaming]
+      summary: Start a live stream and receive RTMP ingest key and WebRTC preview
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                scene:
+                  type: string
+                  enum: [cam, slides, soon, video]
+                targets:
+                  type: array
+                  items:
+                    type: string
+                clip_after:
+                  type: boolean
+      responses:
+        '201':
+          description: Stream started with ingest URLs
+
+  /live/stop:
+    post:
+      tags: [Live Streaming]
+      summary: Stop active live stream, finalize recording asset and queue clip split
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Stream stopped and recording saved
+
+  /live/destinations/custom:
+    post:
+      tags: [Live Streaming]
+      summary: Add custom RTMP server destination
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, server_url, stream_key]
+              properties:
+                name:
+                  type: string
+                server_url:
+                  type: string
+                stream_key:
+                  type: string
+      responses:
+        '201':
+          description: Custom RTMP destination added
+
+  /live/destinations/custom/{id}:
+    delete:
+      tags: [Live Streaming]
+      summary: Remove custom RTMP destination
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Custom destination removed
+
+  /live/chat:
+    get:
+      tags: [Live Streaming]
+      summary: Retrieve unified chat feed across active broadcast destinations
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Chat messages list
+    post:
+      tags: [Live Streaming]
+      summary: Post a live chat message
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                platform:
+                  type: string
+                author:
+                  type: string
+                body:
+                  type: string
+      responses:
+        '201':
+          description: Message posted
+
+  /billing/plans:
+    get:
+      tags: [Billing]
+      summary: List public plans with features, limits, and monthly/yearly pricing
+      responses:
+        '200':
+          description: Plans comparison matrix
+
+  /billing/subscription:
+    get:
+      tags: [Billing]
+      summary: Get user's active subscription status and payment history
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User subscription details
+
+  /billing/checkout:
+    post:
+      tags: [Billing]
+      summary: Initiate checkout session for Stripe or Paystack
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gateway]
+              properties:
+                gateway:
+                  type: string
+                  enum: [stripe, paystack]
+                period:
+                  type: string
+                  enum: [monthly, yearly]
+      responses:
+        '200':
+          description: Checkout URL and session ID
+
+  /billing/portal:
+    post:
+      tags: [Billing]
+      summary: Get Stripe customer portal URL to manage cards and invoices
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Customer portal redirect URL
+
+  /billing/cancel:
+    post:
+      tags: [Billing]
+      summary: Cancel active subscription at period end
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Subscription cancelled
+
+  /webhooks/stripe:
+    post:
+      tags: [Billing]
+      summary: Stripe webhook listener
+      responses:
+        '200':
+          description: Webhook processed
+
+  /webhooks/paystack:
+    post:
+      tags: [Billing]
+      summary: Paystack webhook listener
+      responses:
+        '200':
+          description: Webhook processed
+
+  /reports:
+    post:
+      tags: [Public]
+      summary: Submit a copyright or abuse report
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, reporter_name, reporter_email, url_or_user, reason]
+              properties:
+                type:
+                  type: string
+                  enum: [copyright, abuse]
+                reporter_name:
+                  type: string
+                reporter_email:
+                  type: string
+                url_or_user:
+                  type: string
+                reason:
+                  type: string
+      responses:
+        '201':
+          description: Report submitted
+
+  /admin/billing:
+    get:
+      tags: [Admin]
+      summary: Billing dashboard overview with MRR, churn rate, user counts and transactions
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Billing metrics
+
+  /admin/billing/plans/{id}:
+    patch:
+      tags: [Admin]
+      summary: Update plan limits and pricing
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Plan updated
+
+  /admin/reports:
+    get:
+      tags: [Admin]
+      summary: Paginated moderation reports table with type and status filters
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Reports list
+  /admin/reports/{id}:
+    get:
+      tags: [Admin]
+      summary: Get single report details
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Report details
+    patch:
+      tags: [Admin]
+      summary: Moderate report (resolve, reject, ban user, delete asset)
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Report updated
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum Token
